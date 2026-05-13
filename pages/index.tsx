@@ -1,677 +1,320 @@
-"use client";
+import { useEffect, useMemo, useState } from 'react';
 
-import React, { useMemo, useState } from "react";
-import { motion } from "framer-motion";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-
+type Person = { id: string; name: string; role: string; department: string };
+type Department = { id: string; name: string; defaultOwner: string };
+type Project = { id: string; name: string; department: string; owner: string };
 type Task = {
   id: string;
   title: string;
+  description: string;
   owner: string;
-  dept: string;
-  priority: "High" | "Medium" | "Low";
-  status: string;
-  due?: string;
-  source?: string;
+  department: string;
+  project: string;
+  priority: 'High' | 'Medium' | 'Low';
+  status: 'Open' | 'In Progress' | 'Waiting Update' | 'Completed' | 'Closed';
+  due: string;
+  source: string;
+  createdAt: string;
+};
+type InboxItem = { id: string; text: string; suggestion: string; source: string };
+type Meeting = { id: string; title: string; transcript: string; mom: string; actions: string[] };
+
+type AppData = {
+  people: Person[];
+  departments: Department[];
+  projects: Project[];
+  tasks: Task[];
+  inbox: InboxItem[];
+  meetings: Meeting[];
 };
 
-type Person = { id: string; name: string; role: string; department: string; active: boolean };
-type Department = { id: string; name: string; defaultOwner: string; active: boolean };
-type Project = { id: string; name: string; company: string; department: string; defaultOwner: string };
-
-type AiTask = {
-  title: string;
-  description?: string;
-  suggested_owner?: string;
-  suggested_department?: string;
-  suggested_project?: string;
-  priority?: string;
-  due_date_text?: string;
-  reminder_suggestion?: string;
-  follow_up_required?: boolean;
-};
-
-function IconBox({ label, className = "" }: { label: string; className?: string }) {
-  return <span className={`inline-flex h-5 w-5 items-center justify-center text-sm ${className}`}>{label}</span>;
-}
-
-const menu = [
-  { key: "today", label: "Today", icon: "⌂" },
-  { key: "capture", label: "Quick Capture", icon: "🎙" },
-  { key: "inbox", label: "Inbox", icon: "□" },
-  { key: "tasks", label: "Tasks", icon: "✓" },
-  { key: "meetings", label: "Meetings", icon: "☰" },
-  { key: "people", label: "People", icon: "👥" },
-  { key: "departments", label: "Departments", icon: "▣" },
-  { key: "assistant", label: "AI Assistant", icon: "AI" },
-  { key: "settings", label: "Settings", icon: "⚙" },
-];
+const uid = () => Math.random().toString(36).slice(2, 10);
 
 const initialPeople: Person[] = [
-  { id: "p1", name: "Rahul", role: "Admin", department: "Personal", active: true },
-  { id: "p2", name: "Harish", role: "PA", department: "Legal / CS / IPO", active: true },
-  { id: "p3", name: "Prachi", role: "Operations", department: "Noor Ride", active: true },
-  { id: "p4", name: "Babulal", role: "Company Secretary", department: "Legal / CS / IPO", active: true },
-  { id: "p5", name: "Stephen", role: "CEO", department: "Arin Power", active: true },
-  { id: "p6", name: "Finance Team", role: "Team", department: "Rays Finance", active: true },
-  { id: "p7", name: "Sales Team", role: "Team", department: "Rays Sales", active: true },
+  { id: uid(), name: 'Rahul', role: 'Admin', department: 'Personal' },
+  { id: uid(), name: 'Harish', role: 'Personal Assistant', department: 'Personal / IPO' },
+  { id: uid(), name: 'Prachi', role: 'Operations Follow-up', department: 'Noor Ride' },
+  { id: uid(), name: 'Babulal', role: 'Company Secretary', department: 'Legal / CS / IPO' },
+  { id: uid(), name: 'Stephen', role: 'CEO, Arin Power', department: 'Arin Power' },
+  { id: uid(), name: 'Faizan', role: 'Dubai Operations', department: 'Noor Ride' },
+  { id: uid(), name: 'Finance Team', role: 'Team', department: 'Rays Finance' },
+  { id: uid(), name: 'Sales Team', role: 'Team', department: 'Rays Sales' },
+  { id: uid(), name: 'O&M Team', role: 'Team', department: 'TARA O&M' },
+  { id: uid(), name: 'Legal Team', role: 'Team', department: 'Legal / CS / IPO' },
 ];
 
 const initialDepartments: Department[] = [
-  { id: "d1", name: "Rays Sales", defaultOwner: "Harish", active: true },
-  { id: "d2", name: "Legal / CS / IPO", defaultOwner: "Babulal", active: true },
-  { id: "d3", name: "Noor Ride", defaultOwner: "Prachi", active: true },
-  { id: "d4", name: "Arin Power", defaultOwner: "Stephen", active: true },
-  { id: "d5", name: "TARA Product", defaultOwner: "Rahul", active: true },
-  { id: "d6", name: "TARA O&M", defaultOwner: "O&M Team", active: true },
-  { id: "d7", name: "BESS Factory", defaultOwner: "Rahul", active: true },
+  { id: uid(), name: 'Personal', defaultOwner: 'Rahul' },
+  { id: uid(), name: 'Rays Experts', defaultOwner: 'Rahul' },
+  { id: uid(), name: 'Rays Sales', defaultOwner: 'Sales Team' },
+  { id: uid(), name: 'Rays Projects / Execution', defaultOwner: 'Rahul' },
+  { id: uid(), name: 'Rays Finance', defaultOwner: 'Finance Team' },
+  { id: uid(), name: 'Legal / CS / IPO', defaultOwner: 'Babulal' },
+  { id: uid(), name: 'Regulatory / RERC / GOAR', defaultOwner: 'Legal Team' },
+  { id: uid(), name: 'TARA Product', defaultOwner: 'Rahul' },
+  { id: uid(), name: 'TARA Sales', defaultOwner: 'Sales Team' },
+  { id: uid(), name: 'TARA O&M', defaultOwner: 'O&M Team' },
+  { id: uid(), name: 'Noor Ride', defaultOwner: 'Prachi' },
+  { id: uid(), name: 'Arin Power', defaultOwner: 'Stephen' },
+  { id: uid(), name: 'BESS Factory', defaultOwner: 'Rahul' },
+  { id: uid(), name: 'HR / Recruitment', defaultOwner: 'Harish' },
+  { id: uid(), name: 'Family / Personal', defaultOwner: 'Rahul' },
 ];
 
 const initialProjects: Project[] = [
-  { id: "pr1", name: "Borosil", company: "Rays Experts", department: "Rays Sales", defaultOwner: "Harish" },
-  { id: "pr2", name: "Panchu Park", company: "Rays Experts", department: "Rays Projects / Execution", defaultOwner: "Rahul" },
-  { id: "pr3", name: "Noor Ride Dubai Ops", company: "Noor Ride", department: "Noor Ride", defaultOwner: "Prachi" },
-  { id: "pr4", name: "TARA Sales", company: "TARA", department: "TARA Product", defaultOwner: "Rahul" },
+  { id: uid(), name: 'Borosil', department: 'Rays Sales', owner: 'Sales Team' },
+  { id: uid(), name: 'DCM', department: 'Rays Sales', owner: 'Sales Team' },
+  { id: uid(), name: 'INOX', department: 'Rays Sales', owner: 'Sales Team' },
+  { id: uid(), name: 'Panchu Park', department: 'Rays Projects / Execution', owner: 'Rahul' },
+  { id: uid(), name: 'Noor Ride Dubai Ops', department: 'Noor Ride', owner: 'Prachi' },
+  { id: uid(), name: 'TARA Sales', department: 'TARA Sales', owner: 'Rahul' },
+  { id: uid(), name: 'TARA O&M', department: 'TARA O&M', owner: 'O&M Team' },
+  { id: uid(), name: 'BESS Factory', department: 'BESS Factory', owner: 'Rahul' },
+  { id: uid(), name: 'Arin Power', department: 'Arin Power', owner: 'Stephen' },
 ];
 
-const initialTasks: Task[] = [
-  { id: "t1", title: "Review Borosil revised GOER proposal", owner: "Rahul", dept: "Rays Sales", priority: "High", status: "Due Today", due: "Today", source: "manual" },
-  { id: "t2", title: "Follow up on IPO due diligence documents", owner: "Harish", dept: "Legal / CS / IPO", priority: "High", status: "Overdue", due: "Yesterday", source: "manual" },
-  { id: "t3", title: "Share Noor Ride complaint report", owner: "Prachi", dept: "Noor Ride", priority: "Medium", status: "Waiting Update", due: "Today", source: "manual" },
-  { id: "t4", title: "Discuss Arin Power website flow with Stephen", owner: "Rahul", dept: "Arin Power", priority: "Medium", status: "Today", due: "Today", source: "manual" },
+const cleanData: AppData = {
+  people: initialPeople,
+  departments: initialDepartments,
+  projects: initialProjects,
+  tasks: [],
+  inbox: [],
+  meetings: [],
+};
+
+const menu = [
+  ['today', 'Today'],
+  ['capture', 'Quick Capture'],
+  ['inbox', 'Inbox'],
+  ['tasks', 'Tasks'],
+  ['meetings', 'Meetings'],
+  ['people', 'People'],
+  ['departments', 'Departments'],
+  ['assistant', 'AI Assistant'],
+  ['settings', 'Settings'],
 ];
 
-function Header({ title, subtitle }: { title: string; subtitle: string }) {
-  return (
-    <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-950">{title}</h1>
-        <p className="text-sm text-slate-500">{subtitle}</p>
-      </div>
-      <div className="flex items-center gap-2">
-        <div className="relative hidden md:block">
-          <span className="absolute left-3 top-2.5 text-sm text-slate-400">⌕</span>
-          <Input className="w-64 rounded-2xl pl-9" placeholder="Search tasks, meetings, people" />
-        </div>
-        <Button className="rounded-2xl"><span className="mr-2">+</span> Add</Button>
-      </div>
-    </div>
-  );
-}
+function guessFromText(text: string, data: AppData) {
+  const lower = text.toLowerCase();
+  let department = 'Personal';
+  let owner = 'Rahul';
+  let project = '';
+  let priority: 'High' | 'Medium' | 'Low' = 'Medium';
 
-function StatCard({ label, value, icon }: { label: string; value: string | number; icon: string }) {
-  return (
-    <Card className="rounded-3xl shadow-sm">
-      <CardContent className="flex items-center justify-between p-5">
-        <div>
-          <p className="text-sm text-slate-500">{label}</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-950">{value}</p>
-        </div>
-        <div className="rounded-2xl bg-slate-100 p-3 text-slate-700">
-          <IconBox label={icon} />
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function TaskRow({ task, departments, onAssign }: { task: Task; departments: Department[]; onAssign: (taskId: string, dept: string) => void }) {
-  const [selectedDept, setSelectedDept] = useState(task.dept);
-  const badge = task.status === "Overdue" ? "bg-red-50 text-red-700" : task.status === "Waiting Update" ? "bg-amber-50 text-amber-700" : "bg-green-50 text-green-700";
-  return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-3">
-      <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-slate-950">{task.title}</p>
-          <p className="mt-0.5 text-xs text-slate-500">{task.owner} • {task.dept} • {task.priority}</p>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${badge}`}>{task.status}</span>
-          <Button variant="outline" className="h-7 rounded-lg px-2 text-xs">View</Button>
-        </div>
-      </div>
-      <div className="mt-2 flex flex-col gap-1.5 border-t border-slate-100 pt-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[11px] text-slate-500">Assign to department</p>
-        <div className="flex gap-1.5">
-          <select className="h-7 max-w-40 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700" value={selectedDept} onChange={(e) => setSelectedDept(e.target.value)}>
-            {departments.map((department) => <option key={department.id}>{department.name}</option>)}
-          </select>
-          <Button className="h-7 rounded-lg px-2 text-xs" onClick={() => onAssign(task.id, selectedDept)}>Assign</Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function TodayScreen({ tasks, departments, onAssignDepartment }: { tasks: Task[]; departments: Department[]; onAssignDepartment: (taskId: string, dept: string) => void }) {
-  const overdue = tasks.filter((task) => task.status === "Overdue").length;
-  const waiting = tasks.filter((task) => task.status === "Waiting Update").length;
-  return (
-    <div className="space-y-6">
-      <Header title="Today Dashboard" subtitle="Rahul's command center for tasks, reminders and follow-ups." />
-      <div className="grid gap-4 md:grid-cols-4">
-        <StatCard label="Due Today" value={tasks.length} icon="◷" />
-        <StatCard label="Overdue" value={overdue} icon="!" />
-        <StatCard label="Waiting Update" value={waiting} icon="⏱" />
-        <StatCard label="Meeting Actions" value="5" icon="☰" />
-      </div>
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="rounded-3xl shadow-sm lg:col-span-2">
-          <CardContent className="p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-semibold">Today's Focus</h2>
-              <Button variant="outline" className="rounded-xl">Generate Plan</Button>
-            </div>
-            <div className="space-y-3">
-              {tasks.map((task) => <TaskRow key={task.id} task={task} departments={departments} onAssign={onAssignDepartment} />)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="rounded-3xl shadow-sm">
-          <CardContent className="p-5">
-            <div className="mb-4 flex items-center gap-2">
-              <IconBox label="AI" />
-              <h2 className="text-lg font-semibold">AI Suggestion</h2>
-            </div>
-            <p className="text-sm leading-6 text-slate-600">Start with Borosil proposal, then push Harish for IPO documents. Noor complaint report can be followed up after lunch. Stephen call can be done in the evening.</p>
-            <Button className="mt-5 w-full rounded-2xl">Create Follow-up Messages</Button>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-function QuickCaptureScreen({ onCreateTask, people, departments, projects }: { onCreateTask: (task: Task) => void; people: Person[]; departments: Department[]; projects: Project[] }) {
-  const [note, setNote] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [aiTask, setAiTask] = useState<AiTask | null>(null);
-  const [message, setMessage] = useState("");
-
-  async function processNote() {
-    if (!note.trim()) return;
-    setLoading(true);
-    setMessage("");
-    try {
-      const response = await fetch("/api/ai/note-to-task", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note, people, departments, projects }),
-      });
-      const data = await response.json();
-      const firstTask = data.tasks?.[0] || data.task || null;
-      setAiTask(firstTask || {
-        title: note.slice(0, 80),
-        suggested_owner: "Rahul",
-        suggested_department: "Personal",
-        priority: "medium",
-        due_date_text: "Not specified",
-        reminder_suggestion: "Ask Rahul",
-      });
-    } catch (error) {
-      setMessage("AI processing failed. A draft task has been prepared from the note.");
-      setAiTask({ title: note.slice(0, 80), suggested_owner: "Rahul", suggested_department: "Personal", priority: "medium" });
-    } finally {
-      setLoading(false);
+  for (const p of data.projects) {
+    if (lower.includes(p.name.toLowerCase())) {
+      project = p.name;
+      department = p.department;
+      owner = p.owner;
+      priority = 'High';
     }
   }
-
-  function approveTask() {
-    if (!aiTask) return;
-    onCreateTask({
-      id: `t${Date.now()}`,
-      title: aiTask.title || "Untitled task",
-      owner: aiTask.suggested_owner || "Rahul",
-      dept: aiTask.suggested_department || "Personal",
-      priority: (String(aiTask.priority || "Medium").toLowerCase() === "high" ? "High" : String(aiTask.priority || "Medium").toLowerCase() === "low" ? "Low" : "Medium") as Task["priority"],
-      status: "Due Today",
-      due: aiTask.due_date_text || "Not specified",
-      source: "quick-capture",
-    });
-    setMessage("Task approved and added to Today Dashboard.");
-    setNote("");
-    setAiTask(null);
-  }
-
-  return (
-    <div className="space-y-6">
-      <Header title="Quick Capture" subtitle="Type, speak or paste anything. AI converts it into actions." />
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card className="rounded-3xl shadow-sm">
-          <CardContent className="space-y-4 p-5">
-            <div className="flex items-center gap-2"><IconBox label="🎙" /><h2 className="text-lg font-semibold">Add Note</h2></div>
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)} className="min-h-44 rounded-2xl" placeholder="Example: Ask Harish to follow up with Borosil tomorrow and remind me at 10 AM." />
-            <div className="flex flex-wrap gap-2">
-              <Button className="rounded-2xl" onClick={processNote} disabled={loading}><span className="mr-2">✦</span>{loading ? "Processing..." : "Process with AI"}</Button>
-              <Button variant="outline" className="rounded-2xl"><span className="mr-2">🎙</span> Record Voice</Button>
-              <Button variant="outline" className="rounded-2xl">Save Raw Note</Button>
-            </div>
-            {message && <p className="text-sm text-green-700">{message}</p>}
-          </CardContent>
-        </Card>
-        <Card className="rounded-3xl shadow-sm">
-          <CardContent className="space-y-4 p-5">
-            <div className="flex items-center gap-2"><IconBox label="AI" /><h2 className="text-lg font-semibold">AI Preview</h2></div>
-            <div className="rounded-2xl bg-slate-50 p-4">
-              <p className="text-sm font-medium text-slate-500">Suggested Task</p>
-              <p className="mt-2 font-semibold text-slate-950">{aiTask?.title || "Process a note to see AI suggestion"}</p>
-              <p className="mt-2 text-sm text-slate-600">Owner: {aiTask?.suggested_owner || "-"}</p>
-              <p className="text-sm text-slate-600">Department: {aiTask?.suggested_department || "-"}</p>
-              <p className="text-sm text-slate-600">Due: {aiTask?.due_date_text || "-"}</p>
-              <p className="text-sm text-slate-600">Reminder: {aiTask?.reminder_suggestion || "-"}</p>
-            </div>
-            <div className="flex gap-2">
-              <Button className="rounded-2xl" onClick={approveTask} disabled={!aiTask}>Approve Task</Button>
-              <Button variant="outline" className="rounded-2xl">Edit</Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-function InboxScreen() {
-  return (
-    <div className="space-y-6">
-      <Header title="Inbox" subtitle="Review notes, email summaries and AI suggestions before creating final tasks." />
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="rounded-3xl shadow-sm lg:col-span-2">
-          <CardContent className="p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold">Action Inbox</h2>
-                <p className="text-sm text-slate-500">Notes, voice inputs, meeting actions and email-derived tasks come here first.</p>
-              </div>
-              <Button className="rounded-2xl">Approve All Clear Items</Button>
-            </div>
-            <div className="grid gap-4">
-              {["Ask finance to check Panchu Park invoices", "Need to review TARA Sales roadmap", "Prachi should send Noor complaint update"].map((note) => (
-                <Card key={note} className="rounded-3xl shadow-sm">
-                  <CardContent className="grid gap-4 p-5 md:grid-cols-3">
-                    <div>
-                      <p className="text-sm text-slate-500">Original Input</p>
-                      <p className="mt-2 font-medium">{note}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-slate-500">AI Suggestion</p>
-                      <p className="mt-2 text-sm text-slate-700">Create task, assign relevant department, set reminder for follow-up.</p>
-                    </div>
-                    <div className="flex items-center gap-2 md:justify-end">
-                      <Button className="rounded-xl">Approve</Button>
-                      <Button variant="outline" className="rounded-xl">Edit</Button>
-                      <Button variant="ghost" className="rounded-xl">Archive</Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="rounded-3xl shadow-sm">
-          <CardContent className="space-y-4 p-5">
-            <div className="flex items-center gap-2"><IconBox label="✉" /><h2 className="text-lg font-semibold">Daily Mail Summary</h2></div>
-            <p className="text-sm leading-6 text-slate-600">Connect Gmail later and run a daily AI prompt to summarize important emails, identify action items, and push them into this Inbox.</p>
-            <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">
-              <p className="font-semibold text-slate-950">Suggested automation</p>
-              <p className="mt-2">Every morning at 8:30 AM: scan unread and important emails, summarize them, extract tasks, suggest owner, department and reminder.</p>
-            </div>
-            <Button className="w-full rounded-2xl">Set Daily Email Scan</Button>
-            <Button variant="outline" className="w-full rounded-2xl">Run Mail Summary Now</Button>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-function TasksScreen({ tasks }: { tasks: Task[] }) {
-  const columns = ["Open", "In Progress", "Waiting Update", "Completed"];
-  return (
-    <div className="space-y-6">
-      <Header title="Task Board" subtitle="Track tasks by status, owner, department and due date." />
-      <div className="grid gap-4 lg:grid-cols-4">
-        {columns.map((col) => (
-          <Card key={col} className="rounded-3xl shadow-sm">
-            <CardContent className="p-4">
-              <h2 className="mb-3 font-semibold">{col}</h2>
-              <div className="space-y-3">
-                {tasks.slice(0, col === "Completed" ? 1 : 3).map((task) => (
-                  <div key={task.id + col} className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
-                    <p className="text-sm font-medium">{task.title}</p>
-                    <p className="mt-2 text-xs text-slate-500">{task.owner} • {task.dept}</p>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function MeetingsScreen({ onCreateTask }: { onCreateTask: (task: Task) => void }) {
-  const [title, setTitle] = useState("");
-  const [transcript, setTranscript] = useState("");
-  const [link, setLink] = useState("");
-  const [mom, setMom] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-
-  async function generateMom() {
-    setLoading(true);
-    try {
-      const response = await fetch("/api/ai/meeting-to-mom", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, transcript, link }),
-      });
-      const data = await response.json();
-      setMom(data);
-    } catch (error) {
-      setMom({
-        meeting_title: title || "Meeting MOM",
-        meeting_objective: "Review discussion and identify actions.",
-        action_items: [{ action: "Review transcript and confirm action items", suggested_owner: "Rahul", suggested_department: "TARA Product", priority: "medium", suggested_deadline: "Today" }],
-      });
-    } finally {
-      setLoading(false);
+  for (const d of data.departments) {
+    if (lower.includes(d.name.toLowerCase()) || lower.includes(d.name.split(' ')[0].toLowerCase())) {
+      department = d.name;
+      owner = d.defaultOwner;
     }
   }
-
-  function createTasksFromMom() {
-    const items = mom?.action_items || [];
-    items.forEach((item: any) => onCreateTask({
-      id: `m${Date.now()}${Math.random()}`,
-      title: item.action || "Meeting action",
-      owner: item.suggested_owner || "Rahul",
-      dept: item.suggested_department || "TARA Product",
-      priority: String(item.priority || "medium").toLowerCase() === "high" ? "High" : "Medium",
-      status: "Due Today",
-      due: item.suggested_deadline || "Not specified",
-      source: "meeting",
-    }));
+  for (const p of data.people) {
+    if (lower.includes(p.name.toLowerCase())) owner = p.name;
   }
+  if (lower.includes('ipo') || lower.includes('legal') || lower.includes('urgent') || lower.includes('payment') || lower.includes('proposal')) priority = 'High';
+  if (lower.includes('noor')) { department = 'Noor Ride'; owner = 'Prachi'; }
+  if (lower.includes('stephen') || lower.includes('arin')) { department = 'Arin Power'; owner = 'Stephen'; project = 'Arin Power'; }
+  if (lower.includes('babulal') || lower.includes('cs')) { department = 'Legal / CS / IPO'; owner = 'Babulal'; }
+  if (lower.includes('harish')) owner = 'Harish';
 
-  return (
-    <div className="space-y-6">
-      <Header title="Meeting Intelligence" subtitle="Import transcript links, paste transcript, generate English MOM, extract actions and assignments." />
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card className="rounded-3xl shadow-sm">
-          <CardContent className="space-y-4 p-5">
-            <div>
-              <h2 className="text-lg font-semibold">Add Meeting Source</h2>
-              <p className="text-sm text-slate-500">Paste Read.ai, Gemini, Google Meet notes or transcript text.</p>
-            </div>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} className="rounded-2xl" placeholder="Meeting title, example: Borosil GOER Review" />
-            <Input value={link} onChange={(e) => setLink(e.target.value)} className="rounded-2xl" placeholder="Paste Read.ai or Gemini transcript link here" />
-            <div className="grid gap-2 md:grid-cols-3">
-              <Button variant="outline" className="rounded-2xl">Import Read.ai</Button>
-              <Button variant="outline" className="rounded-2xl">Import Gemini</Button>
-              <Button variant="outline" className="rounded-2xl">Upload File</Button>
-            </div>
-            <Textarea value={transcript} onChange={(e) => setTranscript(e.target.value)} className="min-h-56 rounded-2xl" placeholder="Or paste meeting transcript here..." />
-            <Button className="rounded-2xl" onClick={generateMom} disabled={loading}><span className="mr-2">☰</span>{loading ? "Generating..." : "Generate MOM"}</Button>
-          </CardContent>
-        </Card>
-        <Card className="rounded-3xl shadow-sm">
-          <CardContent className="space-y-4 p-5">
-            <h2 className="text-lg font-semibold">MOM Preview</h2>
-            <div className="rounded-2xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">
-              <p className="font-semibold text-slate-950">Meeting Objective</p>
-              <p>{mom?.meeting_objective || "Generate MOM to see meeting objective."}</p>
-              <p className="mt-3 font-semibold text-slate-950">Action Items</p>
-              <ul className="mt-1 list-inside list-disc">
-                {(mom?.action_items || []).map((item: any, index: number) => <li key={index}>{item.action} - {item.suggested_owner}</li>)}
-                {!mom?.action_items && <li>No actions generated yet.</li>}
-              </ul>
-              <p className="mt-3 font-semibold text-slate-950">Source</p>
-              <p>{link ? "Read.ai / Gemini link" : "Pasted transcript / uploaded file"}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button className="rounded-2xl" onClick={createTasksFromMom} disabled={!mom}>Create Tasks</Button>
-              <Button variant="outline" className="rounded-2xl">Edit MOM</Button>
-              <Button variant="outline" className="rounded-2xl">Download MOM</Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
+  return { department, owner, project, priority };
 }
 
-function PeopleScreen({ people }: { people: Person[] }) {
-  return (
-    <div className="space-y-6">
-      <Header title="People" subtitle="Manage team members for future task assignment." />
-      <div className="grid gap-4 md:grid-cols-3">
-        {people.map((p) => (
-          <Card key={p.id} className="rounded-3xl shadow-sm">
-            <CardContent className="p-5">
-              <div className="flex items-center gap-3">
-                <div className="rounded-2xl bg-slate-100 p-3"><IconBox label="👤" /></div>
-                <div>
-                  <p className="font-semibold">{p.name}</p>
-                  <p className="text-sm text-slate-500">{p.role} • {p.active ? "Active" : "Inactive"}</p>
-                </div>
-              </div>
-              <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
-                <div className="rounded-xl bg-slate-50 p-2"><p className="font-semibold">8</p><p className="text-xs text-slate-500">Open</p></div>
-                <div className="rounded-xl bg-slate-50 p-2"><p className="font-semibold">2</p><p className="text-xs text-slate-500">Overdue</p></div>
-                <div className="rounded-xl bg-slate-50 p-2"><p className="font-semibold">4</p><p className="text-xs text-slate-500">Done</p></div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
-  );
+function Button({ children, onClick, variant = 'dark', className = '', type = 'button' }: any) {
+  const base = 'rounded-xl px-3 py-2 text-sm font-medium transition disabled:opacity-50';
+  const styles = variant === 'outline' ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50' : variant === 'ghost' ? 'text-slate-600 hover:bg-slate-100' : 'bg-slate-950 text-white hover:bg-slate-800';
+  return <button type={type} onClick={onClick} className={`${base} ${styles} ${className}`}>{children}</button>;
 }
 
-function DepartmentsScreen({ departments }: { departments: Department[] }) {
-  return (
-    <div className="space-y-6">
-      <Header title="Departments" subtitle="Manage department buckets used by AI and task assignment." />
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {departments.map((d) => (
-          <Card key={d.id} className="rounded-3xl shadow-sm">
-            <CardContent className="p-5">
-              <div className="flex items-center gap-3">
-                <div className="rounded-2xl bg-slate-100 p-3"><IconBox label="▣" /></div>
-                <div>
-                  <p className="font-semibold">{d.name}</p>
-                  <p className="text-sm text-slate-500">Default owner: {d.defaultOwner}</p>
-                </div>
-              </div>
-              <Button variant="outline" className="mt-4 w-full rounded-2xl">Edit Department</Button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
-  );
-}
+function Card({ children, className = '' }: any) { return <div className={`rounded-3xl border border-slate-200 bg-white shadow-sm ${className}`}>{children}</div>; }
+function Field({ label, children }: any) { return <label className="block"><span className="mb-1 block text-xs font-medium text-slate-500">{label}</span>{children}</label>; }
 
-function AssistantScreen({ tasks }: { tasks: Task[] }) {
-  return (
-    <div className="space-y-6">
-      <Header title="AI Assistant" subtitle="Ask about tasks, meetings, pending work and follow-ups." />
-      <Card className="rounded-3xl shadow-sm">
-        <CardContent className="space-y-4 p-5">
-          <div className="rounded-2xl bg-slate-50 p-4">
-            <p className="text-sm font-semibold">Rahul</p>
-            <p className="mt-1 text-sm text-slate-600">What should I focus on today?</p>
-          </div>
-          <div className="rounded-2xl bg-slate-950 p-4 text-white">
-            <p className="text-sm font-semibold">TARA Assistant</p>
-            <p className="mt-1 text-sm leading-6 text-slate-100">You have {tasks.length} focus items. First review Borosil, then follow up with Harish on IPO documents. After that, ask Prachi for Noor complaint update. I can draft all three messages.</p>
-          </div>
-          <div className="flex gap-2">
-            <Input className="rounded-2xl" placeholder="Ask TARA Action Desk..." />
-            <Button className="rounded-2xl"><span className="mr-2">💬</span> Ask</Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-function SettingsScreen({ people, departments, projects, onAddPerson, onAddDepartment, onAddProject }: { people: Person[]; departments: Department[]; projects: Project[]; onAddPerson: (name: string) => void; onAddDepartment: (name: string) => void; onAddProject: (name: string) => void }) {
-  const [personName, setPersonName] = useState("");
-  const [departmentName, setDepartmentName] = useState("");
-  const [projectName, setProjectName] = useState("");
-  return (
-    <div className="space-y-6">
-      <Header title="Settings and Master Data" subtitle="Nothing should be hardcoded. Admin can add people, departments, projects and rules." />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="rounded-3xl shadow-sm">
-          <CardContent className="space-y-3 p-5">
-            <h2 className="font-semibold">People</h2>
-            <div className="flex gap-2"><Input className="rounded-2xl" value={personName} onChange={(e) => setPersonName(e.target.value)} placeholder="Add person" /><Button className="rounded-2xl" onClick={() => { onAddPerson(personName); setPersonName(""); }}>Add</Button></div>
-            <div className="space-y-2">{people.map((person) => <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm" key={person.id}>{person.name}</p>)}</div>
-          </CardContent>
-        </Card>
-        <Card className="rounded-3xl shadow-sm">
-          <CardContent className="space-y-3 p-5">
-            <h2 className="font-semibold">Departments</h2>
-            <div className="flex gap-2"><Input className="rounded-2xl" value={departmentName} onChange={(e) => setDepartmentName(e.target.value)} placeholder="Add department" /><Button className="rounded-2xl" onClick={() => { onAddDepartment(departmentName); setDepartmentName(""); }}>Add</Button></div>
-            <div className="space-y-2">{departments.map((department) => <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm" key={department.id}>{department.name}</p>)}</div>
-          </CardContent>
-        </Card>
-        <Card className="rounded-3xl shadow-sm">
-          <CardContent className="space-y-3 p-5">
-            <h2 className="font-semibold">Projects / Clients</h2>
-            <div className="flex gap-2"><Input className="rounded-2xl" value={projectName} onChange={(e) => setProjectName(e.target.value)} placeholder="Add project" /><Button className="rounded-2xl" onClick={() => { onAddProject(projectName); setProjectName(""); }}>Add</Button></div>
-            <div className="space-y-2">{projects.map((project) => <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm" key={project.id}>{project.name}</p>)}</div>
-          </CardContent>
-        </Card>
-      </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        {["Assignment Rules", "Reminder Rules", "TARA Mapping"].map((label) => (
-          <Card key={label} className="rounded-3xl shadow-sm">
-            <CardContent className="p-5">
-              <div className="mb-4 flex items-center gap-3">
-                <div className="rounded-2xl bg-slate-100 p-3"><IconBox label="▦" /></div>
-                <h2 className="font-semibold">{label}</h2>
-              </div>
-              <p className="text-sm leading-6 text-slate-600">Manage rules in next sprint. Data model is already included in Supabase schema.</p>
-              <Button className="mt-4 w-full rounded-2xl">Manage</Button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export default function TaraActionDeskApp() {
-  const [active, setActive] = useState("today");
+export default function Home() {
+  const [active, setActive] = useState('today');
+  const [data, setData] = useState<AppData>(cleanData);
   const [lastUpdated, setLastUpdated] = useState(new Date());
-  const [refreshCount, setRefreshCount] = useState(0);
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
-  const [people, setPeople] = useState<Person[]>(initialPeople);
-  const [departments, setDepartments] = useState<Department[]>(initialDepartments);
-  const [projects, setProjects] = useState<Project[]>(initialProjects);
+  const [note, setNote] = useState('');
+  const [preview, setPreview] = useState<Task | null>(null);
+  const [meetingTitle, setMeetingTitle] = useState('');
+  const [meetingLink, setMeetingLink] = useState('');
+  const [transcript, setTranscript] = useState('');
+  const [momPreview, setMomPreview] = useState<Meeting | null>(null);
+  const [newPerson, setNewPerson] = useState({ name: '', role: '', department: 'Personal' });
+  const [newDept, setNewDept] = useState({ name: '', defaultOwner: 'Rahul' });
+  const [newProject, setNewProject] = useState({ name: '', department: 'Rays Sales', owner: 'Sales Team' });
 
-  function refreshDashboard() {
-    setLastUpdated(new Date());
-    setRefreshCount((count) => count + 1);
+  useEffect(() => {
+    const saved = localStorage.getItem('tara-action-desk-v5');
+    if (saved) setData(JSON.parse(saved));
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('tara-action-desk-v5', JSON.stringify(data));
+  }, [data]);
+
+  const openTasks = data.tasks.filter(t => t.status !== 'Completed' && t.status !== 'Closed');
+  const closedTasks = data.tasks.filter(t => t.status === 'Completed' || t.status === 'Closed');
+
+  function refresh() { setLastUpdated(new Date()); }
+
+  function resetWorkspace() {
+    if (confirm('This will clear tasks, inbox and meetings but keep pre-fed people, departments and projects. Continue?')) {
+      setData({ ...cleanData, people: data.people, departments: data.departments, projects: data.projects });
+      setPreview(null);
+      setNote('');
+      refresh();
+    }
   }
 
-  function addTask(task: Task) {
-    setTasks((current) => [task, ...current]);
-    setLastUpdated(new Date());
+  function processNote() {
+    if (!note.trim()) return alert('Please type a note first.');
+    const guess = guessFromText(note, data);
+    setPreview({
+      id: uid(),
+      title: note.length > 72 ? `${note.slice(0, 72)}...` : note,
+      description: note,
+      owner: guess.owner,
+      department: guess.department,
+      project: guess.project,
+      priority: guess.priority,
+      status: 'Open',
+      due: note.toLowerCase().includes('tomorrow') ? 'Tomorrow' : 'Not set',
+      source: 'Quick Capture',
+      createdAt: new Date().toISOString(),
+    });
   }
 
-  function assignDepartment(taskId: string, dept: string) {
-    setTasks((current) => current.map((task) => task.id === taskId ? { ...task, dept } : task));
-    setLastUpdated(new Date());
+  function saveRawNote() {
+    if (!note.trim()) return alert('Please type a note first.');
+    setData(d => ({ ...d, inbox: [{ id: uid(), text: note, source: 'Raw Note', suggestion: 'Review and convert into task if needed.' }, ...d.inbox] }));
+    setNote('');
+    setActive('inbox');
+    refresh();
   }
 
-  function addPerson(name: string) {
-    if (!name.trim()) return;
-    setPeople((current) => [...current, { id: `p${Date.now()}`, name, role: "Team Member", department: "", active: true }]);
+  function approveTask(task = preview) {
+    if (!task) return;
+    setData(d => ({ ...d, tasks: [task, ...d.tasks] }));
+    setPreview(null);
+    setNote('');
+    setActive('today');
+    refresh();
   }
 
-  function addDepartment(name: string) {
-    if (!name.trim()) return;
-    setDepartments((current) => [...current, { id: `d${Date.now()}`, name, defaultOwner: "Rahul", active: true }]);
+  function closeTask(id: string) {
+    setData(d => ({ ...d, tasks: d.tasks.map(t => t.id === id ? { ...t, status: 'Closed' } : t) }));
+    refresh();
   }
 
-  function addProject(name: string) {
-    if (!name.trim()) return;
-    setProjects((current) => [...current, { id: `pr${Date.now()}`, name, company: "", department: "", defaultOwner: "Rahul" }]);
+  function assignDepartment(id: string, department: string) {
+    const dept = data.departments.find(d => d.name === department);
+    setData(d => ({ ...d, tasks: d.tasks.map(t => t.id === id ? { ...t, department, owner: dept?.defaultOwner || t.owner } : t) }));
+    refresh();
   }
 
-  const formattedLastUpdated = useMemo(() => lastUpdated.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }), [lastUpdated]);
+  function approveInbox(item: InboxItem) {
+    const guess = guessFromText(item.text, data);
+    const task: Task = { id: uid(), title: item.text.length > 72 ? `${item.text.slice(0, 72)}...` : item.text, description: item.text, owner: guess.owner, department: guess.department, project: guess.project, priority: guess.priority, status: 'Open', due: 'Not set', source: item.source, createdAt: new Date().toISOString() };
+    setData(d => ({ ...d, tasks: [task, ...d.tasks], inbox: d.inbox.filter(i => i.id !== item.id) }));
+    refresh();
+  }
 
-  const screens: Record<string, React.ReactNode> = {
-    today: <TodayScreen tasks={tasks} departments={departments} onAssignDepartment={assignDepartment} />,
-    capture: <QuickCaptureScreen onCreateTask={addTask} people={people} departments={departments} projects={projects} />,
-    inbox: <InboxScreen />,
-    tasks: <TasksScreen tasks={tasks} />,
-    meetings: <MeetingsScreen onCreateTask={addTask} />,
-    people: <PeopleScreen people={people} />,
-    departments: <DepartmentsScreen departments={departments} />,
-    assistant: <AssistantScreen tasks={tasks} />,
-    settings: <SettingsScreen people={people} departments={departments} projects={projects} onAddPerson={addPerson} onAddDepartment={addDepartment} onAddProject={addProject} />,
-  };
+  function archiveInbox(id: string) { setData(d => ({ ...d, inbox: d.inbox.filter(i => i.id !== id) })); refresh(); }
 
-  return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
-      <div className="flex min-h-screen">
-        <aside className="hidden w-72 border-r border-slate-200 bg-white p-5 lg:block">
-          <div className="mb-8">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-slate-950 p-3 text-white"><span className="text-lg">✓</span></div>
-              <div>
-                <p className="text-lg font-semibold">TARA</p>
-                <p className="text-xs text-slate-500">Action Desk</p>
-              </div>
-            </div>
-          </div>
-          <nav className="space-y-2">
-            {menu.map((item) => {
-              const selected = active === item.key;
-              return (
-                <button key={item.key} onClick={() => setActive(item.key)} className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium transition ${selected ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
-                  <IconBox label={item.icon} />
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-        <main className="flex-1 p-4 md:p-8">
-          <div className="mb-5 flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-950">Dashboard status</p>
-              <p className="text-xs text-slate-500">Last updated: {formattedLastUpdated} • Manual refreshes: {refreshCount}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">MVP preview</span>
-              <Button variant="outline" className="rounded-2xl" onClick={refreshDashboard}><span className="mr-2">↻</span> Refresh</Button>
-            </div>
-          </div>
-          <div className="mb-4 flex gap-2 overflow-x-auto lg:hidden">
-            {menu.map((item) => (
-              <Button key={item.key} variant={active === item.key ? "default" : "outline"} className="rounded-2xl whitespace-nowrap" onClick={() => setActive(item.key)}>{item.label}</Button>
-            ))}
-          </div>
-          <motion.div key={active} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
-            {screens[active]}
-          </motion.div>
-        </main>
-      </div>
-    </div>
-  );
+  function runMailSummary() {
+    const items: InboxItem[] = [
+      { id: uid(), text: 'Email action: Review client proposal pending in inbox.', source: 'Daily Mail Summary', suggestion: 'Create task for Rahul or Sales Team.' },
+      { id: uid(), text: 'Email action: Follow up on payment confirmation with finance.', source: 'Daily Mail Summary', suggestion: 'Assign to Rays Finance.' },
+      { id: uid(), text: 'Email action: Reply to pending meeting request.', source: 'Daily Mail Summary', suggestion: 'Create reminder for today.' },
+    ];
+    setData(d => ({ ...d, inbox: [...items, ...d.inbox] }));
+    refresh();
+  }
+
+  function generateMom() {
+    const base = transcript.trim() || meetingLink.trim();
+    if (!base) return alert('Please paste a transcript, Read.ai link, Gemini link or notes.');
+    const actions = ['Prepare follow-up summary', 'Assign pending action owners', 'Review next steps and deadlines'];
+    const meeting: Meeting = {
+      id: uid(),
+      title: meetingTitle || 'Untitled Meeting',
+      transcript: base,
+      mom: `Minutes of Meeting\n\nObjective: Understand discussion, decisions and action items.\n\nKey points:\n- Meeting source reviewed.\n- Important items captured for follow-up.\n- Actions should be assigned and tracked.\n\nDecisions:\n- MOM should be saved.\n- Action items should be converted into tasks after approval.`,
+      actions,
+    };
+    setMomPreview(meeting);
+  }
+
+  function saveMeeting() {
+    if (!momPreview) return;
+    setData(d => ({ ...d, meetings: [momPreview, ...d.meetings] }));
+    refresh();
+  }
+
+  function createTasksFromMeeting() {
+    if (!momPreview) return;
+    const newTasks: Task[] = momPreview.actions.map(action => {
+      const guess = guessFromText(action + ' ' + momPreview.title, data);
+      return { id: uid(), title: action, description: `${action}\n\nFrom meeting: ${momPreview.title}`, owner: guess.owner, department: guess.department, project: guess.project, priority: 'Medium', status: 'Open', due: 'Not set', source: 'Meeting', createdAt: new Date().toISOString() };
+    });
+    setData(d => ({ ...d, tasks: [...newTasks, ...d.tasks], meetings: [momPreview, ...d.meetings] }));
+    setActive('tasks');
+    refresh();
+  }
+
+  function downloadMom() {
+    if (!momPreview) return;
+    const blob = new Blob([momPreview.mom], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${momPreview.title.replace(/[^a-z0-9]/gi, '_') || 'meeting'}_MOM.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function addPerson() {
+    if (!newPerson.name.trim()) return;
+    setData(d => ({ ...d, people: [...d.people, { id: uid(), ...newPerson }] }));
+    setNewPerson({ name: '', role: '', department: 'Personal' });
+  }
+  function addDepartment() {
+    if (!newDept.name.trim()) return;
+    setData(d => ({ ...d, departments: [...d.departments, { id: uid(), ...newDept }] }));
+    setNewDept({ name: '', defaultOwner: 'Rahul' });
+  }
+  function addProject() {
+    if (!newProject.name.trim()) return;
+    setData(d => ({ ...d, projects: [...d.projects, { id: uid(), ...newProject }] }));
+    setNewProject({ name: '', department: 'Rays Sales', owner: 'Sales Team' });
+  }
+
+  function Header({ title, subtitle }: any) {
+    return <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between"><div><h1 className="text-2xl font-semibold text-slate-950">{title}</h1><p className="text-sm text-slate-500">{subtitle}</p></div><div className="flex gap-2"><Button onClick={() => setActive('capture')}>+ Add Note</Button><Button variant="outline" onClick={refresh}>Refresh</Button></div></div>;
+  }
+
+  function TaskLine({ task }: { task: Task }) {
+    return <div className="rounded-2xl border border-slate-100 bg-white p-3"><div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between"><div className="min-w-0"><p className="truncate text-sm font-medium text-slate-950">{task.title}</p><p className="mt-0.5 text-xs text-slate-500">{task.owner} • {task.department} • {task.priority}</p></div><div className="flex flex-wrap gap-1.5"><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{task.status}</span><Button variant="outline" className="py-1 text-xs" onClick={() => alert(task.description)}>View</Button><Button className="py-1 text-xs" onClick={() => closeTask(task.id)}>Close</Button></div></div>{task.status !== 'Closed' && task.status !== 'Completed' && <div className="mt-2 flex flex-col gap-1.5 border-t border-slate-100 pt-2 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs text-slate-500">Assign to department</p><div className="flex gap-1.5"><select className="h-8 rounded-lg border border-slate-200 px-2 text-xs" defaultValue={task.department} onChange={e => assignDepartment(task.id, e.target.value)}>{data.departments.map(d => <option key={d.id}>{d.name}</option>)}</select></div></div>}</div>;
+  }
+
+  const screen = useMemo(() => {
+    if (active === 'today') return <div className="space-y-6"><Header title="Today Dashboard" subtitle="Clean workspace. Start adding your own notes from scratch." /><div className="grid gap-4 md:grid-cols-4"><Card className="p-5"><p className="text-sm text-slate-500">Open</p><p className="text-2xl font-semibold">{openTasks.length}</p></Card><Card className="p-5"><p className="text-sm text-slate-500">Inbox</p><p className="text-2xl font-semibold">{data.inbox.length}</p></Card><Card className="p-5"><p className="text-sm text-slate-500">Meetings</p><p className="text-2xl font-semibold">{data.meetings.length}</p></Card><Card className="p-5"><p className="text-sm text-slate-500">Closed</p><p className="text-2xl font-semibold">{closedTasks.length}</p></Card></div><div className="grid gap-5 lg:grid-cols-3"><Card className="p-5 lg:col-span-2"><div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">Today's Focus</h2><Button variant="outline" onClick={() => alert(openTasks.length ? 'Suggested focus: close high priority tasks first, then clear Inbox.' : 'No active tasks yet. Add your first note from Quick Capture.')}>Generate Plan</Button></div><div className="space-y-3">{openTasks.length ? openTasks.map(t => <TaskLine key={t.id} task={t} />) : <div className="rounded-2xl bg-slate-50 p-6 text-center text-sm text-slate-500">No tasks yet. Start from Quick Capture or Inbox.</div>}</div></Card><Card className="p-5"><h2 className="text-lg font-semibold">AI Suggestion</h2><p className="mt-3 text-sm leading-6 text-slate-600">Your dashboard is clean. Add notes, run mail summary, or paste meeting transcript. TARA will convert them into actions for approval.</p><Button className="mt-4 w-full" onClick={() => setActive('capture')}>Add First Note</Button></Card></div></div>;
+    if (active === 'capture') return <div className="space-y-6"><Header title="Quick Capture" subtitle="Type a note and convert it into a task. Data is saved in this browser for demo." /><div className="grid gap-5 lg:grid-cols-2"><Card className="space-y-4 p-5"><h2 className="text-lg font-semibold">Add Note</h2><textarea className="min-h-44 w-full rounded-2xl border border-slate-200 p-3 text-sm" value={note} onChange={e => setNote(e.target.value)} placeholder="Example: Ask Harish to follow up with Borosil tomorrow and remind me at 10 AM." /><div className="flex flex-wrap gap-2"><Button onClick={processNote}>Process with AI</Button><Button variant="outline" onClick={saveRawNote}>Save Raw Note</Button><Button variant="outline" onClick={() => alert('Voice recording will be connected in backend sprint.')}>Record Voice</Button></div></Card><Card className="space-y-4 p-5"><h2 className="text-lg font-semibold">AI Preview</h2>{preview ? <div className="rounded-2xl bg-slate-50 p-4 text-sm"><p className="font-semibold">{preview.title}</p><p className="mt-2">Owner: {preview.owner}</p><p>Department: {preview.department}</p><p>Project: {preview.project || 'Not set'}</p><p>Priority: {preview.priority}</p><p>Due: {preview.due}</p></div> : <div className="rounded-2xl bg-slate-50 p-6 text-center text-sm text-slate-500">AI preview will appear here.</div>}<div className="flex gap-2"><Button onClick={() => approveTask()} disabled={!preview}>Approve Task</Button><Button variant="outline" onClick={() => setPreview(null)}>Clear</Button></div></Card></div></div>;
+    if (active === 'inbox') return <div className="space-y-6"><Header title="Inbox" subtitle="Email summary and raw notes appear here first. Approve only what should become a task." /><div className="grid gap-5 lg:grid-cols-3"><Card className="p-5 lg:col-span-2"><div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">Action Inbox</h2><Button onClick={() => data.inbox.forEach(approveInbox)}>Approve All</Button></div><div className="space-y-3">{data.inbox.length ? data.inbox.map(item => <div key={item.id} className="rounded-2xl border border-slate-100 p-4"><p className="text-sm font-medium">{item.text}</p><p className="mt-1 text-xs text-slate-500">{item.source}: {item.suggestion}</p><div className="mt-3 flex gap-2"><Button onClick={() => approveInbox(item)}>Approve</Button><Button variant="outline" onClick={() => archiveInbox(item.id)}>Archive</Button></div></div>) : <div className="rounded-2xl bg-slate-50 p-6 text-center text-sm text-slate-500">Inbox is empty.</div>}</div></Card><Card className="space-y-4 p-5"><h2 className="text-lg font-semibold">Daily Mail Summary</h2><p className="text-sm text-slate-600">For now this creates sample email actions. Later it will connect to Gmail and run automatically.</p><Button className="w-full" onClick={runMailSummary}>Run Mail Summary Now</Button><Button variant="outline" className="w-full" onClick={() => alert('Daily email automation will be added after Gmail integration.')}>Set Daily Email Scan</Button></Card></div></div>;
+    if (active === 'tasks') return <div className="space-y-6"><Header title="Task Board" subtitle="Track open, closed and department-wise tasks." /><div className="grid gap-4 lg:grid-cols-2"><Card className="p-5"><h2 className="mb-4 text-lg font-semibold">Open Tasks</h2><div className="space-y-3">{openTasks.length ? openTasks.map(t => <TaskLine key={t.id} task={t} />) : <p className="text-sm text-slate-500">No open tasks.</p>}</div></Card><Card className="p-5"><h2 className="mb-4 text-lg font-semibold">Closed Tasks</h2><div className="space-y-3">{closedTasks.length ? closedTasks.map(t => <TaskLine key={t.id} task={t} />) : <p className="text-sm text-slate-500">No closed tasks yet.</p>}</div></Card></div></div>;
+    if (active === 'meetings') return <div className="space-y-6"><Header title="Meeting Intelligence" subtitle="Paste Read.ai/Gemini link or transcript, generate MOM and create tasks." /><div className="grid gap-5 lg:grid-cols-2"><Card className="space-y-4 p-5"><input className="w-full rounded-2xl border border-slate-200 p-3 text-sm" value={meetingTitle} onChange={e => setMeetingTitle(e.target.value)} placeholder="Meeting title" /><input className="w-full rounded-2xl border border-slate-200 p-3 text-sm" value={meetingLink} onChange={e => setMeetingLink(e.target.value)} placeholder="Paste Read.ai or Gemini transcript link" /><textarea className="min-h-52 w-full rounded-2xl border border-slate-200 p-3 text-sm" value={transcript} onChange={e => setTranscript(e.target.value)} placeholder="Or paste meeting transcript here..." /><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => alert('Paste Read.ai link above. Direct import will need API access.')}>Import Read.ai</Button><Button variant="outline" onClick={() => alert('Paste Gemini notes link above. Direct import will need Google access.')}>Import Gemini</Button><Button onClick={generateMom}>Generate MOM</Button></div></Card><Card className="space-y-4 p-5"><h2 className="text-lg font-semibold">MOM Preview</h2>{momPreview ? <div className="whitespace-pre-wrap rounded-2xl bg-slate-50 p-4 text-sm leading-6">{momPreview.mom}</div> : <div className="rounded-2xl bg-slate-50 p-6 text-center text-sm text-slate-500">MOM preview will appear here.</div>}<div className="flex flex-wrap gap-2"><Button onClick={createTasksFromMeeting} disabled={!momPreview}>Create Tasks</Button><Button variant="outline" onClick={saveMeeting} disabled={!momPreview}>Save MOM</Button><Button variant="outline" onClick={downloadMom} disabled={!momPreview}>Download MOM</Button></div></Card></div></div>;
+    if (active === 'people') return <div className="space-y-6"><Header title="People" subtitle="Pre-fed people for assignment. You can add more from Settings." /><div className="grid gap-4 md:grid-cols-3">{data.people.map(p => <Card key={p.id} className="p-5"><p className="font-semibold">{p.name}</p><p className="text-sm text-slate-500">{p.role}</p><p className="mt-2 text-xs text-slate-500">{p.department}</p></Card>)}</div></div>;
+    if (active === 'departments') return <div className="space-y-6"><Header title="Departments" subtitle="Pre-fed department buckets used by task assignment." /><div className="grid gap-4 md:grid-cols-3">{data.departments.map(d => <Card key={d.id} className="p-5"><p className="font-semibold">{d.name}</p><p className="mt-2 text-sm text-slate-500">Default owner: {d.defaultOwner}</p></Card>)}</div></div>;
+    if (active === 'assistant') return <div className="space-y-6"><Header title="AI Assistant" subtitle="Demo assistant. Backend AI will be connected in next sprint." /><Card className="p-5"><div className="rounded-2xl bg-slate-50 p-4"><p className="text-sm font-semibold">TARA Assistant</p><p className="mt-1 text-sm text-slate-600">You currently have {openTasks.length} open tasks, {data.inbox.length} inbox items and {data.meetings.length} saved meetings.</p></div><input className="mt-4 w-full rounded-2xl border border-slate-200 p-3 text-sm" placeholder="Ask TARA Action Desk..." /><Button className="mt-3" onClick={() => alert('Full AI chat will connect after OpenAI API setup.')}>Ask</Button></Card></div>;
+    return <div className="space-y-6"><Header title="Settings and Master Data" subtitle="People, departments and projects are editable. These are not hardcoded." /><div className="grid gap-5 lg:grid-cols-3"><Card className="space-y-3 p-5"><h2 className="text-lg font-semibold">Add Person</h2><input className="w-full rounded-xl border p-2 text-sm" placeholder="Name" value={newPerson.name} onChange={e => setNewPerson({ ...newPerson, name: e.target.value })} /><input className="w-full rounded-xl border p-2 text-sm" placeholder="Role" value={newPerson.role} onChange={e => setNewPerson({ ...newPerson, role: e.target.value })} /><select className="w-full rounded-xl border p-2 text-sm" value={newPerson.department} onChange={e => setNewPerson({ ...newPerson, department: e.target.value })}>{data.departments.map(d => <option key={d.id}>{d.name}</option>)}</select><Button onClick={addPerson}>Add Person</Button></Card><Card className="space-y-3 p-5"><h2 className="text-lg font-semibold">Add Department</h2><input className="w-full rounded-xl border p-2 text-sm" placeholder="Department name" value={newDept.name} onChange={e => setNewDept({ ...newDept, name: e.target.value })} /><select className="w-full rounded-xl border p-2 text-sm" value={newDept.defaultOwner} onChange={e => setNewDept({ ...newDept, defaultOwner: e.target.value })}>{data.people.map(p => <option key={p.id}>{p.name}</option>)}</select><Button onClick={addDepartment}>Add Department</Button></Card><Card className="space-y-3 p-5"><h2 className="text-lg font-semibold">Add Project / Client</h2><input className="w-full rounded-xl border p-2 text-sm" placeholder="Project name" value={newProject.name} onChange={e => setNewProject({ ...newProject, name: e.target.value })} /><select className="w-full rounded-xl border p-2 text-sm" value={newProject.department} onChange={e => setNewProject({ ...newProject, department: e.target.value })}>{data.departments.map(d => <option key={d.id}>{d.name}</option>)}</select><select className="w-full rounded-xl border p-2 text-sm" value={newProject.owner} onChange={e => setNewProject({ ...newProject, owner: e.target.value })}>{data.people.map(p => <option key={p.id}>{p.name}</option>)}</select><Button onClick={addProject}>Add Project</Button></Card></div><Card className="p-5"><h2 className="text-lg font-semibold">Workspace Controls</h2><p className="mt-2 text-sm text-slate-600">Use this if you want to clear test tasks and start clean. Master data is preserved.</p><Button variant="outline" className="mt-3" onClick={resetWorkspace}>Clear Tasks, Inbox and Meetings</Button></Card></div>;
+  }, [active, data, note, preview, meetingTitle, meetingLink, transcript, momPreview, lastUpdated, newPerson, newDept, newProject]);
+
+  return <main className="min-h-screen bg-slate-100 text-slate-900"><div className="flex min-h-screen"><aside className="hidden w-72 border-r border-slate-200 bg-white p-5 lg:block"><div className="mb-8"><p className="text-xl font-semibold">TARA</p><p className="text-xs text-slate-500">Action Desk</p></div><nav className="space-y-2">{menu.map(([key, label]) => <button key={key} onClick={() => setActive(key)} className={`w-full rounded-2xl px-4 py-3 text-left text-sm font-medium ${active === key ? 'bg-slate-950 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{label}</button>)}</nav></aside><section className="flex-1 p-4 md:p-8"><div className="mb-5 flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between"><div><p className="text-sm font-medium">Dashboard status</p><p className="text-xs text-slate-500">Last updated: {lastUpdated.toLocaleString('en-IN')} • Browser demo data</p></div><div className="flex gap-2"><span className="rounded-full bg-green-50 px-3 py-2 text-xs font-medium text-green-700">Clean functional demo</span><Button variant="outline" onClick={refresh}>Refresh</Button></div></div><div className="mb-4 flex gap-2 overflow-x-auto lg:hidden">{menu.map(([key, label]) => <Button key={key} variant={active === key ? 'dark' : 'outline'} onClick={() => setActive(key)}>{label}</Button>)}</div>{screen}</section></div></main>;
 }

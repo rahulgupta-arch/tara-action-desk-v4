@@ -2,12 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: light;
-}
-
-body {
-  margin: 0;
-  background: #f1f5f9;
-  color: #0f172a;
-}
+html, body { margin: 0; padding: 0; background: #f1f5f9; }
+* { box-sizing: border-box; }
+button, input, textarea, select { font: inherit; }
